@@ -369,7 +369,7 @@ fn render_victory_parade(f: &mut Frame, state: &ParadeState) {
     // Center the panel by its longest expected line.
     let panel_width = 24isize;
     let hs_x = ((w as isize) - panel_width).max(0) / 2;
-    let mut hy = 3isize;
+    let mut hy = 7isize;
     let title = "HIGH SCORES";
     let title_x = hs_x + (panel_width - title.chars().count() as isize) / 2;
     draw_str(
@@ -380,15 +380,22 @@ fn render_victory_parade(f: &mut Frame, state: &ParadeState) {
         Style::default().fg(Color::LightYellow).add_modifier(Modifier::BOLD),
     );
     hy += 2;
+    let mut matched = false;
     for (name, sc) in state.high_scores.iter().take(5) {
         let line = format!("{:<16} {:>6}", name, sc);
         let line_x = hs_x + (panel_width - line.chars().count() as isize) / 2;
+        let color = if !matched && *sc == state.score {
+            matched = true;
+            Color::Yellow
+        } else {
+            Color::White
+        };
         draw_str(
             &mut canvas,
             line_x,
             hy,
             &line,
-            Style::default().fg(Color::White),
+            Style::default().fg(color),
         );
         hy += 1;
     }

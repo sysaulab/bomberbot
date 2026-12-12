@@ -63,7 +63,7 @@ impl Game {
                 } else {
                     line.push_str(match self.grid[y][x] {
                         Cell::Empty => "  ",
-                        Cell::Solid => "⬜",
+                        Cell::Solid => "🟫",
                         Cell::Brick => "🧱",
                         Cell::Door => "🚪",
                         Cell::Powerup(PowerupKind::BombUp) => {

@@ -264,6 +264,133 @@ struct Cli {
     player_name: String,
 }
 
+fn run_level_bonus(
+    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    game: &mut Game,
+) {
+    use crate::constants::TIME_BONUS_MULTIPLIER;
+    let initial_tb = game.time_bonus;
+    // Stillness before the count begins: show the pending bonus at rest.
+    let _ = terminal.draw(|f| {
+        let area = f.area();
+        let w = area.width.min(60).max(20);
+        let x = area.x + area.width.saturating_sub(w) / 2;
+        let y = area.y + area.height / 2;
+        let rect = Rect {
+            x,
+            y,
+            width: w,
+            height: 1,
+        };
+        let text = format!("Bonus = {}  Time = {}", LEVEL_SCORE, initial_tb);
+        let p = Paragraph::new(text)
+            .style(Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD))
+            .alignment(Alignment::Center);
+        f.render_widget(p, rect);
+    });
+    std::thread::sleep(Duration::from_secs(2));
+    let mult = TIME_BONUS_MULTIPLIER;
+    // Phase 1: time bonus counting down/up.
+    for i in 0..=initial_tb {
+        let bonus = LEVEL_SCORE + i * mult;
+        let time = initial_tb - i;
+        let _ = terminal.draw(|f| {
+            let area = f.area();
+            let w = area.width.min(60).max(20);
+            let x = area.x + area.width.saturating_sub(w) / 2;
+            let y = area.y + area.height / 2;
+            let rect = Rect {
+                x,
+                y,
+                width: w,
+                height: 1,
+            };
+            let text = format!("Bonus = {}  Time = {}", bonus, time);
+            let p = Paragraph::new(text)
+                .style(Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD))
+                .alignment(Alignment::Center);
+            f.render_widget(p, rect);
+        });
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let final_bonus_1 = LEVEL_SCORE + initial_tb * mult;
+    let _ = terminal.draw(|f| {
+        let area = f.area();
+        let w = area.width.min(60).max(20);
+        let x = area.x + area.width.saturating_sub(w) / 2;
+        let y = area.y + area.height / 2;
+        let rect = Rect {
+            x,
+            y,
+            width: w,
+            height: 1,
+        };
+        let text = format!("Bonus = {}  Time = {}", final_bonus_1, 0);
+        let p = Paragraph::new(text)
+            .style(Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD))
+            .alignment(Alignment::Center);
+        f.render_widget(p, rect);
+    });
+    std::thread::sleep(Duration::from_secs(2));
+
+    game.score = game.score.saturating_add(LEVEL_SCORE + initial_tb * mult);
+    game.time_bonus = 0;
+    game.sounds.push(Sound::LevelUp);
+
+    if game.level >= WIN_LEVEL {
+        // Phase 2: lives bonus.
+        let lives = game.lives;
+        for i in 0..=lives {
+            let bonus = i * 1000;
+            let time = lives - i;
+            let _ = terminal.draw(|f| {
+                let area = f.area();
+                let w = area.width.min(60).max(20);
+                let x = area.x + area.width.saturating_sub(w) / 2;
+                let y = area.y + area.height / 2;
+                let rect = Rect {
+                    x,
+                    y,
+                    width: w,
+                    height: 1,
+                };
+                let text = format!("Bonus = {}  Life = {}", bonus, time);
+                let p = Paragraph::new(text)
+                    .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD))
+                    .alignment(Alignment::Center);
+                f.render_widget(p, rect);
+            });
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let final_bonus_2 = lives * 1000;
+        let _ = terminal.draw(|f| {
+            let area = f.area();
+            let w = area.width.min(60).max(20);
+            let x = area.x + area.width.saturating_sub(w) / 2;
+            let y = area.y + area.height / 2;
+            let rect = Rect {
+                x,
+                y,
+                width: w,
+                height: 1,
+            };
+            let text = format!("Bonus = {}  Life = {}", final_bonus_2, 0);
+            let p = Paragraph::new(text)
+                .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD))
+                .alignment(Alignment::Center);
+            f.render_widget(p, rect);
+        });
+        std::thread::sleep(Duration::from_secs(2));
+
+        game.score = game.score.saturating_add(lives * 1000);
+        game.won = true;
+    } else {
+        game.level += 1;
+        game.lives += 1;
+        game.generate_level();
+    }
+}
+
 fn odd_min9(n: usize) -> usize {
     let v = if n % 2 == 0 { n.saturating_sub(1) } else { n };
     if v < 9 { 9 } else { v }
@@ -519,9 +646,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             score_submitted = true;
         }
 
+        if game.level_clear_pending {
+            run_level_bonus(&mut terminal, &mut game);
+            game.level_clear_pending = false;
+            continue 'game;
+        }
+
         if game.won {
-            // Convert remaining lives into points.
-            game.score = game.score.saturating_add(game.lives * 1000);
             if !score_submitted {
                 save_high_score(area, &player_name, game.score);
                 score_submitted = true;

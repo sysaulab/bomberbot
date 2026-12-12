@@ -60,7 +60,7 @@ impl Game {
         }
 
         if self.grid[ny][nx] == Cell::Door && self.enemies.iter().all(|e| !e.alive) {
-            self.next_level();
+            self.level_clear_pending = true;
         }
     }
 

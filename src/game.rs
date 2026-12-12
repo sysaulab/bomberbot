@@ -32,6 +32,7 @@ pub struct Game {
     pub(crate) paused_at: Option<Instant>,
     pub(crate) pending_respawn_at: Option<Instant>,
     pub(crate) invincible_until: Option<Instant>,
+    pub(crate) level_clear_pending: bool,
     pub(crate) frame: u64,
     pub(crate) sounds: Vec<Sound>,
 }
@@ -76,13 +77,14 @@ impl Game {
             invincible_until: None,
             frame: 0,
             sounds: Vec::new(),
+            level_clear_pending: false,
         };
         game.generate_level();
         game
     }
 
     pub(crate) fn is_frozen(&self) -> bool {
-        self.game_over || self.won || self.paused
+        self.game_over || self.won || self.paused || self.level_clear_pending
     }
     pub(crate) fn is_dying(&self) -> bool {
         self.pending_respawn_at.is_some()
